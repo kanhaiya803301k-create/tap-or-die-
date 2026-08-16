@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TAP OR DIE</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07070b;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#app{width:100vw;height:100vh;max-width:520px;margin:auto;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 45%,#19192a 0,#090910 48%,#030305 100%)}
+canvas{width:100%;height:100%;display:block}
+.top{position:absolute;top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;z-index:2;font-weight:900}
+.logo{letter-spacing:2px;font-size:18px}.score{font-size:24px}
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#050508dd;backdrop-filter:blur(7px);z-index:5}
+.card{width:min(90%,390px);padding:30px 22px;border:1px solid #ffffff22;border-radius:25px;background:#101017ee;box-shadow:0 20px 70px #000}
+h1{font-size:46px;line-height:.9;margin:0 0 14px;letter-spacing:-2px}
+.red{color:#ff355d}.white{color:#fff}
+p{color:#b9b9c8;line-height:1.5}
+button{border:0;border-radius:15px;background:#fff;color:#08080d;padding:15px 30px;font-size:18px;font-weight:900;cursor:pointer}
+.small{font-size:12px;color:#777789;margin-top:16px}
+#target{position:absolute;z-index:3;display:none;width:110px;height:110px;border-radius:50%;align-items:center;justify-content:center;font-size:17px;font-weight:1000;letter-spacing:1px;color:#09090e;box-shadow:0 0 35px #ff355d88;user-select:none}
+.good{background:#fff}.danger{background:#ff355d;box-shadow:0 0 35px #ff355daa!important}
+.lives{color:#ff355d;font-size:15px}
+.combo{position:absolute;top:70px;left:0;right:0;text-align:center;font-weight:900;font-size:17px;z-index:2;opacity:.8}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="bg"></canvas>
+<div class="top"><div class="logo">TAP OR <span class="red">DIE</span></div><div class="score" id="score">0</div></div>
+<div class="combo" id="combo"></div>
+<div id="target"></div>
+
+<div class="screen" id="start">
+<div class="card">
+<h1><span class="white">TAP</span><br><span class="red">OR DIE</span></h1>
+<p>A target will appear for a split second.<br><b>Tap only the SAFE target.</b><br>One wrong tap = game over 💀</p>
+<button id="play">START</button>
+<div class="small">Get the highest score. Screenshot it. DM it. 🏆</div>
+</div>
+</div>
+
+<div class="screen" id="over" style="display:none">
+<div class="card">
+<h1><span class="red">GAME</span><br>OVER 💀</h1>
+<p id="result"></p>
+<button id="again">RUN IT BACK</button>
+<div class="small">Screenshot your score and send it to the creator 🎁</div>
+</div>
+</div>
+</div>
+
+<script>
+const app=document.getElementById('app'), bg=document.getElementById('bg'),ctx=bg.getContext('2d');
+const target=document.getElementById('target'),scoreEl=document.getElementById('score'),comboEl=document.getElementById('combo');
+let W,H,dpr,playing=false,score=0,combo=0,lives=1,timer,spawnId,best=+localStorage.tapOrDieBest||0;
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;bg.width=W*dpr;bg.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+
+function startGame(){
+ score=0;combo=0;playing=true;scoreEl.textContent='0';comboEl.textContent='';
+ document.getElementById('start').style.display='none';document.getElementById('over').style.display='none';
+ nextRound();
+}
+function endGame(){
+ playing=false;clearTimeout(spawnId);clearTimeout(timer);target.style.display='none';
+ if(score>best){best=score;localStorage.tapOrDieBest=best}
+ document.getElementById('result').innerHTML=`Your score: <b style="font-size:32px">${score}</b><br><span style="color:#777">Best: ${best}</span>`;
+ document.getElementById('over').style.display='flex';
+}
+function nextRound(){
+ if(!playing)return;
+ const danger=Math.random()<Math.min(.38,.08+score/500);
+ const size=Math.max(62,110-score*.7);
+ target.style.width=target.style.height=size+'px';
+ target.style.left=(18+Math.random()*(W-size-36))+'px';
+ target.style.top=(105+Math.random()*(H-size-170))+'px';
+ target.className=danger?'danger':'good';
+ target.textContent=danger?'DON’T':'TAP';
+ target.dataset.danger=danger?'1':'0';
+ target.style.display='flex';
+ const visible=Math.max(180,650-score*7);
+ timer=setTimeout(()=>{ if(playing){ if(target.dataset.danger==='0'){combo=0;endGame()} else nextRound()} },visible);
+}
+function tap(){
+ if(!playing||target.style.display==='none')return;
+ clearTimeout(timer);
+ const danger=target.dataset.danger==='1';
+ target.style.display='none';
+ if(danger){endGame();return}
+ score+=1+Math.floor(combo/5);combo++;
+ scoreEl.textContent=score;comboEl.textContent=combo>1?`COMBO x${combo} 🔥`:''; 
+ setTimeout(nextRound,Math.max(70,230-score*2));
+}
+target.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
+app.addEventListener('pointerdown',e=>{if(e.target===target)return;if(playing)endGame()});
+document.getElementById('play').onclick=startGame;
+document.getElementById('again').onclick=startGame;
+
+function bgLoop(t){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#fff';
+ for(let i=0;i<55;i++){let x=(i*97)%W,y=((i*173+t*.018*(i%3+1))%H);ctx.globalAlpha=.08+(i%4)*.04;ctx.fillRect(x,y,1.5,1.5)}
+ ctx.globalAlpha=1;requestAnimationFrame(bgLoop)
+}
+requestAnimationFrame(bgLoop);
+</script>
+</body>
+</html>
